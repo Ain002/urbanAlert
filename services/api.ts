@@ -1,5 +1,5 @@
-import { initializeApp } from 'firebase/app';
-import { collection, getDocs, getFirestore } from 'firebase/firestore';
+import { initializeApp, getApps, getApp } from 'firebase/app';
+import { getFirestore } from 'firebase/firestore';
 
 const firebaseConfig = {
   apiKey: 'AIzaSyApZdteaKFY3ay8ej_lZvfLAWY9l91EwrY',
@@ -10,20 +10,5 @@ const firebaseConfig = {
   appId: '1:1028929336004:web:af1db6754653d16a510f91',
 };
 
-const app = initializeApp(firebaseConfig);
-const db = getFirestore(app);
-
-export interface Commune {
-  id: string;
-  [field: string]: unknown;
-  nom: string;
-}
-
-export async function getCommunes(): Promise<Commune[]> {
-  const snapshot = await getDocs(collection(db, 'commune'));
-  return snapshot.docs.map((document) => ({
-    ...document.data(),
-    id: document.id,
-    nom: document.data().nom as string,
-  }));
-}
+const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
+export const db = getFirestore(app);
