@@ -1,4 +1,14 @@
-import { addDoc, collection, deleteDoc, doc, getDoc, getDocs, query, where } from "firebase/firestore";
+import {
+  addDoc,
+  collection,
+  deleteDoc,
+  doc,
+  getDoc,
+  getDocs,
+  query,
+  where,
+  writeBatch,
+} from "firebase/firestore";
 import { db } from "./api";
 import type { Probleme } from "@/types/ville";
 
@@ -48,6 +58,29 @@ export async function addProbleme(probleme: Omit<Probleme, "id">): Promise<Probl
   return {
     ...probleme,
     id: document.id,
+  };
+}
+
+export async function addProblemeAvecEtatInitial(
+  probleme: Omit<Probleme, "id">,
+  etatId: string,
+): Promise<Probleme> {
+  const problemeRef = doc(collect);
+  const etatProblemeRef = doc(collection(db, "etat_probleme"));
+  const batch = writeBatch(db);
+
+  batch.set(problemeRef, probleme);
+  batch.set(etatProblemeRef, {
+    probleme_id: problemeRef.id,
+    etat_id: etatId,
+    date: probleme.date,
+  });
+
+  await batch.commit();
+
+  return {
+    ...probleme,
+    id: problemeRef.id,
   };
 }
 

@@ -8,6 +8,9 @@
 
     <ion-content class="ion-padding">
       <h1>Problèmes signalés</h1>
+      <ion-button :router-link="{ name: 'saisie-probleme' }">
+        Signaler un problème
+      </ion-button>
       <p v-if="chargement">Chargement des problèmes…</p>
       <ion-text v-else-if="erreur" color="danger">
         <p>Impossible de charger les problèmes : {{ erreur }}</p>
@@ -23,8 +26,12 @@
           @click="ouvrirDetails(probleme.id)"
           @keydown.enter.prevent="ouvrirDetails(probleme.id)"
         >
-          <div class="probleme-card-layout">
+          <div
+            class="probleme-card-layout"
+            :class="{ 'sans-image': !probleme.image }"
+          >
             <img
+              v-if="probleme.image"
               class="probleme-image"
               :src="imageSrc(probleme.image)"
               alt="Image du problème signalé"
@@ -67,7 +74,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
+import { computed, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import {
   IonContent,
@@ -82,6 +89,7 @@ import {
   IonText,
   IonTitle,
   IonToolbar,
+  onIonViewWillEnter,
 } from '@ionic/vue';
 import { getProblemes } from '@/services/probleme';
 import { getCommunes } from '@/services/commune';
@@ -148,7 +156,10 @@ const etatLibelleParProbleme = computed(() => {
   );
 });
 
-onMounted(async () => {
+onIonViewWillEnter(async () => {
+  chargement.value = true;
+  erreur.value = null;
+
   try {
     [
       problemes.value,
@@ -164,7 +175,7 @@ onMounted(async () => {
       getEtatsProblemes(),
     ]);
   } catch (cause: unknown) {
-    console.error('Erreur de lecture de la collection problème :', cause);
+    console.error('Erreur de lecture des données de l’accueil :', cause);
     erreur.value = cause instanceof Error ? cause.message : 'Erreur inconnue';
   } finally {
     chargement.value = false;
@@ -193,6 +204,10 @@ onMounted(async () => {
   display: grid;
   grid-template-columns: 6rem minmax(0, 1fr);
   align-items: stretch;
+}
+
+.probleme-card-layout.sans-image {
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .probleme-image {
