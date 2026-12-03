@@ -32,27 +32,59 @@
         </ion-item>
       </ion-list>
       <p v-else>Aucun commentaire pour ce problème.</p>
+      <ion-text v-if="erreurPublication" color="danger">
+        <p>{{ erreurPublication }}</p>
+      </ion-text>
     </ion-content>
+
+    <ion-footer>
+      <ion-toolbar>
+        <div class="comment-composer">
+          <ion-textarea
+            v-model="nouveauCommentaire"
+            label="Votre commentaire"
+            label-placement="floating"
+            placeholder="Écrire un commentaire…"
+            :auto-grow="true"
+            :disabled="publicationEnCours"
+          />
+          <ion-button
+            fill="clear"
+            aria-label="Publier le commentaire"
+            :disabled="!nouveauCommentaire.trim() || publicationEnCours"
+            @click="posterCommentaire"
+          >
+            <ion-icon :icon="sendOutline" aria-hidden="true" />
+          </ion-button>
+        </div>
+      </ion-toolbar>
+    </ion-footer>
   </ion-page>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
 import { useRoute } from 'vue-router';
+import { Timestamp } from 'firebase/firestore';
+import { sendOutline } from 'ionicons/icons';
 import {
   IonBackButton,
+  IonButton,
   IonButtons,
   IonContent,
+  IonFooter,
   IonHeader,
+  IonIcon,
   IonItem,
   IonLabel,
   IonList,
   IonPage,
+  IonTextarea,
   IonText,
   IonTitle,
   IonToolbar,
 } from '@ionic/vue';
-import { getCommentairesParProbleme } from '@/services/commentaire';
+import { addCommentaire, getCommentairesParProbleme } from '@/services/commentaire';
 import { getNomsComptes } from '@/services/compteNoms';
 import { formatDate } from '@/utils/format';
 import type { Commentaire } from '@/types/ville';
@@ -63,10 +95,42 @@ const commentaires = ref<Commentaire[]>([]);
 const nomsComptes = ref<CompteNom[]>([]);
 const chargement = ref(true);
 const erreur = ref<string | null>(null);
+const nouveauCommentaire = ref('');
+const publicationEnCours = ref(false);
+const erreurPublication = ref<string | null>(null);
 
 const nomsComptesParId = computed(
   () => new Map(nomsComptes.value.map((compte) => [compte.id, compte.utilisateur] as const)),
 );
+
+async function posterCommentaire(): Promise<void> {
+  const problemeId = route.params.problemeId;
+  const texte = nouveauCommentaire.value.trim();
+
+  if (typeof problemeId !== 'string' || !texte || publicationEnCours.value) {
+    return;
+  }
+
+  publicationEnCours.value = true;
+  erreurPublication.value = null;
+
+  try {
+    const commentaire = await addCommentaire({
+      probleme_id: problemeId,
+      texte,
+      date: Timestamp.now(),
+      source: null,
+    });
+    commentaires.value = [commentaire, ...commentaires.value];
+    nouveauCommentaire.value = '';
+  } catch (cause: unknown) {
+    console.error('Erreur de publication du commentaire :', cause);
+    erreurPublication.value =
+      cause instanceof Error ? cause.message : 'Impossible de publier le commentaire.';
+  } finally {
+    publicationEnCours.value = false;
+  }
+}
 
 onMounted(async () => {
   const problemeId = route.params.problemeId;
@@ -106,5 +170,16 @@ onMounted(async () => {
 .comment-text {
   margin-top: 0.75rem;
   white-space: pre-wrap;
+}
+
+.comment-composer {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.5rem;
+  padding: 0.25rem 0.75rem;
+}
+
+.comment-composer ion-textarea {
+  flex: 1;
 }
 </style>
