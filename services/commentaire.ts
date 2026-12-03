@@ -1,4 +1,4 @@
-import { addDoc, collection, deleteDoc, doc, getDocs } from "firebase/firestore";
+import { addDoc, collection, deleteDoc, doc, getDocs, query, where } from "firebase/firestore";
 import { db } from "./api";
 import type { Commentaire } from "@/types/ville";
 
@@ -10,6 +10,18 @@ export async function getCommentaires(): Promise<Commentaire[]> {
     ...document.data(),
     id: document.id,
   }) as Commentaire);
+}
+
+export async function getCommentairesParProbleme(
+  problemeId: string,
+): Promise<Commentaire[]> {
+  const snapshot = await getDocs(query(collect, where("probleme_id", "==", problemeId)));
+  return snapshot.docs
+    .map((document) => ({
+      ...document.data(),
+      id: document.id,
+    }) as Commentaire)
+    .sort((a, b) => b.date.toMillis() - a.date.toMillis());
 }
 
 export async function addCommentaire(

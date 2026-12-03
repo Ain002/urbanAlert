@@ -47,5 +47,5 @@ export interface Commentaire {
     probleme_id: string,
     texte: string,
     date: Timestamp,
-    compte_id: string | null,
+    source: string | null,
 }
