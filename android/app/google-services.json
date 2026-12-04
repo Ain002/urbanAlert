@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1028929336004",
+    "project_id": "comprob-95ede",
+    "storage_bucket": "comprob-95ede.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1028929336004:android:3ce7953abc154436510f91",
+        "android_client_info": {
+          "package_name": "com.urbanalert.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDp8UAr0WzoESZW-5z41XQ7_q2u8AyHjhc"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
