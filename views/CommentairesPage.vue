@@ -40,9 +40,15 @@
     <ion-footer>
       <ion-toolbar>
         <div class="comment-composer">
+          <ion-text v-if="agentSession && commentaireCommeCommune" color="primary">
+            <p>Publié au nom de la commune via {{ agentSession.utilisateur }}.</p>
+          </ion-text>
+          <ion-text v-else-if="agentSession" color="medium">
+            <p>Ce compte n’appartient pas à la commune du problème ; le commentaire sera anonyme.</p>
+          </ion-text>
           <ion-textarea
             v-model="nouveauCommentaire"
-            label="Votre commentaire"
+            :label="commentaireCommeCommune ? 'Commentaire de la commune' : 'Votre commentaire'"
             label-placement="floating"
             placeholder="Écrire un commentaire…"
             :auto-grow="true"
@@ -86,6 +92,8 @@ import {
 } from '@ionic/vue';
 import { addCommentaire, getCommentairesParProbleme } from '@/services/commentaire';
 import { getNomsComptes } from '@/services/compteNoms';
+import { getProblemeParId } from '@/services/probleme';
+import { agentSession } from '@/services/agentSession';
 import { formatDate } from '@/utils/format';
 import type { Commentaire } from '@/types/ville';
 import type { CompteNom } from '@/services/compteNoms';
@@ -93,6 +101,7 @@ import type { CompteNom } from '@/services/compteNoms';
 const route = useRoute();
 const commentaires = ref<Commentaire[]>([]);
 const nomsComptes = ref<CompteNom[]>([]);
+const problemeCommuneId = ref<string | null>(null);
 const chargement = ref(true);
 const erreur = ref<string | null>(null);
 const nouveauCommentaire = ref('');
@@ -101,6 +110,11 @@ const erreurPublication = ref<string | null>(null);
 
 const nomsComptesParId = computed(
   () => new Map(nomsComptes.value.map((compte) => [compte.id, compte.utilisateur] as const)),
+);
+const commentaireCommeCommune = computed(
+  () =>
+    agentSession.value !== null
+    && agentSession.value.commune_id === problemeCommuneId.value,
 );
 
 async function posterCommentaire(): Promise<void> {
@@ -119,7 +133,7 @@ async function posterCommentaire(): Promise<void> {
       probleme_id: problemeId,
       texte,
       date: Timestamp.now(),
-      source: null,
+      source: commentaireCommeCommune.value ? agentSession.value?.id ?? null : null,
     });
     commentaires.value = [commentaire, ...commentaires.value];
     nouveauCommentaire.value = '';
@@ -141,10 +155,14 @@ onMounted(async () => {
   }
 
   try {
-    [commentaires.value, nomsComptes.value] = await Promise.all([
+    const [commentairesCharges, nomsCharges, probleme] = await Promise.all([
       getCommentairesParProbleme(problemeId),
       getNomsComptes(),
+      getProblemeParId(problemeId),
     ]);
+    commentaires.value = commentairesCharges;
+    nomsComptes.value = nomsCharges;
+    problemeCommuneId.value = probleme?.commune_id ?? null;
   } catch (cause: unknown) {
     console.error('Erreur de lecture des commentaires du problème :', cause);
     erreur.value = cause instanceof Error ? cause.message : 'Erreur inconnue';

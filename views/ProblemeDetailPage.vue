@@ -47,6 +47,51 @@
             Position :             {{ probleme.localisation.latitude }},
             {{ probleme.localisation.longitude }}
           </p>
+
+          <section v-if="agentSession && agentPeutModifier" class="agent-actions">
+            <h2>Modifier l’état</h2>
+            <ion-item>
+              <ion-select
+                v-model="etatSelectionneId"
+                label="Nouvel état"
+                label-placement="floating"
+                placeholder="Choisir un état"
+              >
+                <ion-select-option
+                  v-for="etat in etats"
+                  :key="etat.id"
+                  :value="etat.id"
+                >
+                  {{ etat.libelle }}
+                </ion-select-option>
+              </ion-select>
+            </ion-item>
+            <ion-text v-if="erreurModificationEtat" color="danger">
+              <p>{{ erreurModificationEtat }}</p>
+            </ion-text>
+            <ion-button
+              expand="block"
+              :disabled="enregistrementEtat || !etatSelectionneId"
+              @click="modifierEtat"
+            >
+              {{ enregistrementEtat ? 'Enregistrement…' : 'Enregistrer le nouvel état' }}
+            </ion-button>
+          </section>
+
+          <ion-text v-else-if="!agentSession" color="medium">
+            <p>Connecte-toi comme agent de cette commune pour modifier l’état.</p>
+            <ion-button
+              :router-link="{
+                name: 'connexion-agent',
+                query: { redirect: route.fullPath },
+              }"
+            >
+              Connexion agent
+            </ion-button>
+          </ion-text>
+          <ion-text v-else color="medium">
+            <p>Seul un agent de la commune concernée peut modifier l’état.</p>
+          </ion-text>
         </section>
       </div>
       <p v-else class="ion-padding">Problème introuvable.</p>
@@ -57,21 +102,27 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useRoute } from 'vue-router';
+import { Timestamp } from 'firebase/firestore';
 import {
   IonBackButton,
   IonBadge,
+  IonButton,
   IonButtons,
   IonContent,
   IonHeader,
+  IonItem,
   IonPage,
+  IonSelect,
+  IonSelectOption,
   IonText,
   IonTitle,
   IonToolbar,
 } from '@ionic/vue';
 import { getCommunes } from '@/services/commune';
 import { getEtats } from '@/services/etat';
-import { getEtatsProblemes } from '@/services/etatprobleme';
+import { addEtatProbleme, getEtatsProblemes } from '@/services/etatprobleme';
 import { getProblemeParId } from '@/services/probleme';
+import { agentSession } from '@/services/agentSession';
 import { getTypesProblemes } from '@/services/typeprobleme';
 import { formatDate } from '@/utils/format';
 import { convertImage } from '@/utils/image';
@@ -92,6 +143,9 @@ const erreur = ref<string | null>(null);
 const erreurPosition = ref<string | null>(null);
 const erreurTrajet = ref<string | null>(null);
 const chargementTrajet = ref(false);
+const etatSelectionneId = ref('');
+const enregistrementEtat = ref(false);
+const erreurModificationEtat = ref<string | null>(null);
 let carteProbleme: CarteProbleme | null = null;
 
 function imageSrc(base64: string): string {
@@ -139,6 +193,62 @@ const etatLibelle = computed(() => {
     ?? etatProbleme.etat_id;
 });
 
+const agentPeutModifier = computed(
+  () =>
+    probleme.value !== null
+    && agentSession.value !== null
+    && agentSession.value.commune_id === probleme.value.commune_id,
+);
+
+async function modifierEtat(): Promise<void> {
+  const problemeActuel = probleme.value;
+  const agent = agentSession.value;
+
+  if (
+    !problemeActuel
+    || !agent
+    || agent.commune_id !== problemeActuel.commune_id
+  ) {
+    erreurModificationEtat.value =
+      'Seul un agent de la commune concernée peut modifier l’état.';
+    return;
+  }
+
+  if (!etats.value.some((etat) => etat.id === etatSelectionneId.value)) {
+    erreurModificationEtat.value = 'Choisis un état valide.';
+    return;
+  }
+
+  if (etatLePlusRecent.value?.etat_id === etatSelectionneId.value) {
+    erreurModificationEtat.value = 'Cet état est déjà celui du problème.';
+    return;
+  }
+
+  enregistrementEtat.value = true;
+  erreurModificationEtat.value = null;
+
+  try {
+    const dateActuelle = Timestamp.now();
+    const datePrecedente = etatLePlusRecent.value?.date.toMillis() ?? 0;
+    const date = Timestamp.fromMillis(
+      Math.max(dateActuelle.toMillis(), datePrecedente + 1),
+    );
+    const nouvelEtat = await addEtatProbleme({
+      probleme_id: problemeActuel.id,
+      etat_id: etatSelectionneId.value,
+      date,
+    });
+
+    etatsProblemes.value = [...etatsProblemes.value, nouvelEtat];
+  } catch (cause: unknown) {
+    console.error('Erreur de modification de l’état du problème :', cause);
+    erreurModificationEtat.value =
+      cause instanceof Error ? cause.message : 'Impossible de modifier l’état.';
+  } finally {
+    enregistrementEtat.value = false;
+  }
+}
+
 onMounted(async () => {
   const problemeId = route.params.problemeId;
   if (typeof problemeId !== 'string') {
@@ -162,6 +272,8 @@ onMounted(async () => {
     typesProblemes.value = typesCharges;
     etats.value = etatsCharges;
     etatsProblemes.value = historiqueCharge;
+    etatSelectionneId.value =
+      etatLePlusRecent.value?.etat_id ?? '';
   } catch (cause: unknown) {
     console.error('Erreur de chargement du détail du problème :', cause);
     erreur.value = cause instanceof Error ? cause.message : 'Erreur inconnue';
@@ -286,6 +398,10 @@ onBeforeUnmount(() => {
 
 .problem-details {
   padding: 1rem;
+}
+
+.agent-actions {
+  margin-top: 1.5rem;
 }
 
 .problem-image {

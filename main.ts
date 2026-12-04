@@ -15,7 +15,8 @@ import '@ionic/vue/css/text-alignment.css';
 import '@ionic/vue/css/flex-utils.css';
 import '@ionic/vue/css/display.css';
 /* Mode sombre automatique selon le réglage du téléphone */
-import '@ionic/vue/css/palettes/dark.system.css';
+import '@ionic/vue/css/palettes/dark.class.css';
+import { initialiserTheme } from './services/theme';
 
 /* Couleurs de l'application */
 import './theme/variables.css';
@@ -25,6 +26,11 @@ const app = createApp(App)
   .use(router);    // active la navigation
 
 // On attend que le routeur soit prêt avant d'afficher l'application
-router.isReady().then(() => {
+router.isReady().then(async () => {
+  try {
+    await initialiserTheme();
+  } catch (cause) {
+    console.error('Impossible de charger le thème enregistré :', cause);
+  }
   app.mount('#app');
 });

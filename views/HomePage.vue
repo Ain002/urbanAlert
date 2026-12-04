@@ -3,6 +3,31 @@
     <ion-header>
       <ion-toolbar color="primary">
         <ion-title>UrbanAlert</ion-title>
+        <ion-buttons slot="end">
+          <ion-button
+  :router-link="{ name: 'parametres' }"
+  aria-label="Paramètres"
+>
+  <ion-icon :icon="settingsOutline" aria-hidden="true" />
+</ion-button>
+          <ion-button
+            v-if="!agentSession"
+            :router-link="{ name: 'connexion-agent' }"
+            aria-label="Connexion agent de commune"
+          >
+            <ion-icon :icon="logInOutline" aria-hidden="true" />
+          </ion-button>
+          <template v-else>
+            <span class="agent-name">{{ agentSession.utilisateur }}</span>
+            <ion-button
+              fill="clear"
+              aria-label="Déconnexion de l’agent"
+              @click="fermerSession"
+            >
+              <ion-icon :icon="logOutOutline" aria-hidden="true" />
+            </ion-button>
+          </template>
+        </ion-buttons>
       </ion-toolbar>
     </ion-header>
 
@@ -84,18 +109,22 @@ import {
   IonCardTitle,
   IonBadge,
   IonButton,
+  IonButtons,
   IonHeader,
+  IonIcon,
   IonPage,
   IonText,
   IonTitle,
   IonToolbar,
   onIonViewWillEnter,
 } from '@ionic/vue';
+import { logInOutline, logOutOutline, settingsOutline } from 'ionicons/icons';
 import { getProblemes } from '@/services/probleme';
 import { getCommunes } from '@/services/commune';
 import { getTypesProblemes } from '@/services/typeprobleme';
 import { getEtats } from '@/services/etat';
 import { getEtatsProblemes } from '@/services/etatprobleme';
+import { agentSession, fermerSession } from '@/services/agentSession';
 import { formatDate } from '@/utils/format';
 import { convertImage } from '@/utils/image';
 import type {
@@ -190,6 +219,13 @@ onIonViewWillEnter(async () => {
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
+}
+
+.agent-name {
+  max-width: 8rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .probleme-card-clickable {
